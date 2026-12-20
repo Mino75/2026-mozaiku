@@ -2,7 +2,45 @@
 *{box-sizing:border-box}body{margin:0;background:#fff}main{display:flex;gap:0;padding:0;align-items:flex-start}.column{flex:1;min-width:0;display:flex;flex-direction:column;gap:0}a{display:block;overflow:hidden;background:#f2f2f2}img{display:block;width:100%;height:auto;opacity:0;transition:opacity .4s,transform .3s}img.ready{opacity:1}@media(hover:hover){a:hover img{transform:scale(1.03)}}@media(prefers-reduced-motion:reduce){img{transition:none}a:hover img{transform:none}}
 </style></head><body><main aria-label="Galerie"></main><script>
 // Ajouter ici les URL des articles Ghost.
-const ARTICLES=['https://angano.com/mangrove/'];
+const ARTICLES = [
+    'https://angano.com/antogil-bay/',
+    'https://angano.com/mangrove/',
+    'https://angano.com/tritriva/',
+    'https://angano.com/lily/',
+    'https://angano.com/soamandranovola/',
+    'https://angano.com/ravoaibe/',
+    'https://angano.com/ifotaka/',
+    'https://angano.com/habeby-fotsiaondre/',
+    'https://angano.com/homandraikisantano/',
+    'https://angano.com/darafify/',
+    'https://angano.com/pira/',
+    'https://angano.com/volovo/',
+    'https://angano.com/fana/',
+    'https://angano.com/songomby/',
+    'https://angano.com/fishing-village/',
+    'https://angano.com/ric/',
+    'https://angano.com/vezo-folk/',
+    'https://angano.com/mpams/',
+    'https://angano.com/zazdjanu/',
+    'https://angano.com/bo/',
+    'https://angano.com/l/',
+    'https://angano.com/peely/',
+    'https://angano.com/kak/',
+    'https://angano.com/mang/',
+    'https://angano.com/laluu/',
+    'https://angano.com/troomb/',
+    'https://angano.com/untitled-2/',
+    'https://angano.com/nuru/',
+    'https://angano.com/vazimba/',
+    'https://angano.com/fossa-b/',
+    'https://angano.com/untitled/',
+    'https://angano.com/jao/',
+    'https://angano.com/tremobe/',
+    'https://angano.com/rapeto/',
+    'https://angano.com/redhills-village/',
+    'https://angano.com/baobab-w/',
+    'https://angano.com/the/'
+];
 // Facultatif : URL directes si Ghost ne permet pas le CORS.
 const DIRECT={'https://angano.com/mangrove/':'https://angano.com/content/images/size/w1000/2024/03/IMG_8848.JPG'};
 const TTL=7*86400000, LIMIT=100*1024*1024, main=document.querySelector('main');
