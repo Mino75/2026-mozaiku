@@ -18,18 +18,21 @@
 ======================================== */
 
 :root {
-    --background: #ffffff;
+
     --gap: 0px;
 
-    --hover-expansion: 1.25;
+    --expansion: 1.30;
 
-    --resize-duration: 450ms;
-    --fade-duration: 400ms;
+    --duration: 450ms;
 
     --easing: cubic-bezier(.22, 1, .36, 1);
 
-    --loader-base: #eeeeee;
-    --loader-light: #fafafa;
+    --panel-width: 66.6667vw;
+
+    --close-color: #d62828;
+
+    --background: #ffffff;
+
 }
 
 
@@ -49,6 +52,10 @@ body {
     background: var(--background);
 }
 
+body.panel-open {
+    overflow: hidden;
+}
+
 
 /* ========================================
    MOSAÏQUE
@@ -56,95 +63,77 @@ body {
 
 main {
     display: flex;
-    align-items: flex-start;
+    flex-direction: column;
+
     width: 100%;
     gap: var(--gap);
 }
 
-.column {
+.gallery-row {
     display: flex;
-    flex-direction: column;
 
-    flex: var(--weight, 1) 1 0%;
+    align-items: stretch;
 
-    min-width: 0;
+    width: 100%;
+    height: var(--height, 240px);
+
     gap: var(--gap);
 
     transition:
-        flex-grow var(--resize-duration)
-        var(--easing);
+        height var(--duration) var(--easing);
 }
-
-
-/* ========================================
-   CELLULES
-======================================== */
 
 .tile {
     position: relative;
 
     display: block;
 
-    width: 100%;
+    flex: var(--weight, 1) 1 0%;
+
     min-width: 0;
+    height: 100%;
 
-    aspect-ratio: var(--ratio, 1);
+    overflow: hidden;
 
-    background: var(--loader-base);
+    background: #eeeeee;
 
-    text-decoration: none;
-    color: inherit;
+    cursor: pointer;
 
-    isolation: isolate;
+    transition:
+        flex-grow var(--duration) var(--easing);
 }
 
 
 /* ========================================
    IMAGES
-
-   Aucun recadrage.
-   Aucune hauteur imposée.
-   Conservation du ratio original.
 ======================================== */
 
 .tile img {
     display: block;
 
     width: 100%;
-    height: auto;
+    height: 100%;
 
-    max-width: 100%;
-
-    object-fit: contain;
+    object-fit: cover;
+    object-position: center;
 
     opacity: 0;
 
-    transition:
-        opacity var(--fade-duration) ease;
-}
-
-.tile:not(.ready) img {
-    position: absolute;
-    top: 0;
-    left: 0;
-}
-
-.tile.ready {
-    aspect-ratio: auto;
-    background: transparent;
+    transition: opacity 400ms ease;
 }
 
 .tile.ready img {
-    position: relative;
     opacity: 1;
 }
 
 
 /* ========================================
-   CONTENT LOADER ASYNCHRONE
+   CONTENT LOADER
 ======================================== */
 
-.tile::before {
+.tile::before,
+.frame-loader::before {
+
     content: "";
 
     position: absolute;
@@ -154,20 +143,19 @@ main {
 
     background: linear-gradient(
         110deg,
-        var(--loader-base) 20%,
-        var(--loader-light) 45%,
-        var(--loader-base) 70%
+        #e9e9e9 20%,
+        #fafafa 45%,
+        #e9e9e9 70%
     );
 
     background-size: 250% 100%;
 
-    animation:
-        shimmer 1.4s linear infinite;
+    animation: shimmer 1.4s linear infinite;
 
-    transition:
-        opacity var(--fade-duration) ease;
+    transition: opacity 400ms;
 
     pointer-events: none;
+
 }
 
 @keyframes shimmer {
@@ -189,41 +177,35 @@ main {
 
 
 /* ========================================
-   EXPANSION AU SURVOL
-
-   La colonne de l'image survolée
-   gagne de la largeur.
-
-   Les autres colonnes cèdent
-   proportionnellement de l'espace.
-
-   Les images conservent leur ratio.
+   SURVOL INDIVIDUEL
 ======================================== */
 
-@media (hover: hover) and (pointer: fine) {
+.tile.expanded {
 
-    .column.expanded {
-        flex-grow: calc(
-            var(--weight, 1) *
-            var(--hover-expansion)
-        );
-    }
+    flex-grow: calc(
+        var(--weight) * var(--expansion)
+    );
+
+    background: #ffffff;
+
+}
+
+.tile.expanded img {
+
+    /* Image complète pendant le survol */
+
+    object-fit: contain;
 
 }
 
 
 /* ========================================
-   ERREURS DE CHARGEMENT
+   ERREURS IMAGES
 ======================================== */
 
-.tile.failed {
-    min-height: 100px;
-    aspect-ratio: 1;
-}
-
 .tile.failed::before {
-    animation: none;
     opacity: 0;
+    animation: none;
 }
 
 .tile.failed img {
@@ -231,6 +213,7 @@ main {
 }
 
 .tile.failed::after {
+
     content: attr(data-title);
 
     position: absolute;
@@ -239,12 +222,280 @@ main {
     display: grid;
     place-items: center;
 
-    padding: 15px;
+    padding: 12px;
 
-    font: 13px sans-serif;
     color: #777777;
 
+    font: 13px sans-serif;
+
     text-align: center;
+
+}
+
+
+/* ========================================
+   OVERLAY DERRIÈRE LE PANNEAU
+======================================== */
+
+.overlay {
+
+    position: fixed;
+    inset: 0;
+
+    z-index: 9998;
+
+    background: rgba(0, 0, 0, .15);
+
+    opacity: 0;
+    visibility: hidden;
+
+    pointer-events: none;
+
+    transition:
+
+        opacity var(--duration) ease,
+
+        visibility var(--duration);
+
+}
+
+.overlay.open {
+
+    opacity: 1;
+    visibility: visible;
+
+    pointer-events: auto;
+
+}
+
+
+/* ========================================
+   PANNEAU LATÉRAL
+
+   Positionné au premier plan.
+   Largeur : 2/3 de la fenêtre.
+======================================== */
+
+.article-panel {
+
+    position: fixed;
+
+    top: 0;
+    right: 0;
+    bottom: 0;
+
+    width: var(--panel-width);
+
+    height: 100vh;
+    height: 100dvh;
+
+    z-index: 9999;
+
+    background: #ffffff;
+
+    box-shadow:
+        -12px 0 40px rgba(0, 0, 0, .12);
+
+    transform: translateX(100%);
+
+    visibility: hidden;
+
+    pointer-events: none;
+
+    transition:
+
+        transform var(--duration) var(--easing),
+
+        visibility var(--duration);
+
+}
+
+.article-panel.open {
+
+    transform: translateX(0);
+
+    visibility: visible;
+
+    pointer-events: auto;
+
+}
+
+
+/* ========================================
+   IFRAME
+======================================== */
+
+.article-frame {
+
+    position: absolute;
+
+    inset: 0;
+
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    border: 0;
+
+    background: #ffffff;
+
+    opacity: 0;
+
+    transition: opacity 400ms ease;
+
+}
+
+.article-frame.ready {
+    opacity: 1;
+}
+
+
+/* ========================================
+   LOADER DE L'IFRAME
+======================================== */
+
+.frame-loader {
+
+    position: absolute;
+    inset: 0;
+
+    z-index: 2;
+
+    overflow: hidden;
+
+    background: #eeeeee;
+
+    opacity: 1;
+
+    transition: opacity 400ms ease;
+
+    pointer-events: none;
+
+}
+
+.frame-loader.hidden {
+    opacity: 0;
+}
+
+.frame-loader.hidden::before {
+    animation: none;
+}
+
+
+/* ========================================
+   BOUTON DE FERMETURE ROUGE
+======================================== */
+
+.close-panel {
+
+    position: absolute;
+
+    top: 14px;
+    left: 14px;
+
+    z-index: 10;
+
+    display: grid;
+    place-items: center;
+
+    width: 42px;
+    height: 42px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 4px;
+
+    background: var(--close-color);
+
+    color: #ffffff;
+
+    cursor: pointer;
+
+    box-shadow:
+        0 3px 12px rgba(0, 0, 0, .15);
+
+    transition:
+
+        background 200ms ease,
+
+        transform 200ms ease;
+
+}
+
+.close-panel:hover {
+
+    background: #ad1818;
+
+    transform: scale(1.05);
+
+}
+
+.close-panel svg {
+
+    width: 20px;
+    height: 20px;
+
+    pointer-events: none;
+
+}
+
+
+/* ========================================
+   LIEN DE SECOURS
+
+   Permet d'ouvrir l'article directement
+   si Ghost refuse son intégration.
+======================================== */
+
+.external-link {
+
+    position: absolute;
+
+    right: 14px;
+    bottom: 14px;
+
+    z-index: 10;
+
+    padding: 9px 13px;
+
+    border-radius: 4px;
+
+    background: rgba(255, 255, 255, .95);
+
+    box-shadow:
+        0 2px 10px rgba(0, 0, 0, .10);
+
+    color: #333333;
+
+    font: 12px sans-serif;
+
+    text-decoration: none;
+
+}
+
+
+/* ========================================
+   RESPONSIVE
+======================================== */
+
+@media (max-width: 599px) {
+
+    :root {
+        --panel-width: 90vw;
+    }
+
+    .close-panel {
+
+        top: 10px;
+        left: 10px;
+
+        width: 38px;
+        height: 38px;
+
+    }
+
 }
 
 
@@ -252,20 +503,26 @@ main {
    ACCESSIBILITÉ
 ======================================== */
 
-.tile:focus-visible {
-    outline: 2px solid #ffffff;
+.tile:focus-visible,
+.close-panel:focus-visible,
+.external-link:focus-visible {
+
+    outline: 2px solid #222222;
+
     outline-offset: -2px;
-    z-index: 2;
+
 }
 
 @media (prefers-reduced-motion: reduce) {
 
-    .column,
-    .tile,
-    .tile img,
-    .tile::before {
-        animation: none;
-        transition: none;
+    *,
+    *::before,
+    *::after {
+
+        animation: none !important;
+
+        transition: none !important;
+
     }
 
 }
@@ -276,7 +533,124 @@ main {
 
 <body>
 
+
+<!-- =====================================
+     GALERIE
+====================================== -->
+
 <main aria-label="Galerie Angano"></main>
+
+
+<!-- =====================================
+     OVERLAY
+====================================== -->
+
+<div
+    class="overlay"
+    id="overlay"
+    aria-hidden="true">
+</div>
+
+
+<!-- =====================================
+     PANNEAU LATÉRAL
+====================================== -->
+
+<aside
+
+    class="article-panel"
+
+    id="articlePanel"
+
+    role="dialog"
+
+    aria-modal="true"
+
+    aria-label="Lecture de l'article"
+
+    aria-hidden="true"
+
+    inert
+
+>
+
+    <!-- Bouton X rouge -->
+
+    <button
+
+        class="close-panel"
+
+        id="closePanel"
+
+        type="button"
+
+        aria-label="Fermer l'article"
+
+    >
+
+        <svg
+
+            viewBox="0 0 24 24"
+
+            fill="none"
+
+            stroke="currentColor"
+
+            stroke-width="2.5"
+
+            stroke-linecap="round"
+
+        >
+
+            <path d="M6 6L18 18"/>
+
+            <path d="M18 6L6 18"/>
+
+        </svg>
+
+    </button>
+
+
+    <!-- Content loader -->
+
+    <div
+
+        class="frame-loader"
+
+        id="frameLoader"
+
+        aria-hidden="true">
+
+    </div>
+
+
+    <!-- Conteneur iframe -->
+
+    <div id="frameHost"></div>
+
+
+    <!-- Lien de secours -->
+
+    <a
+
+        class="external-link"
+
+        id="externalLink"
+
+        href="#"
+
+        target="_blank"
+
+        rel="noopener noreferrer"
+
+    >
+
+        Ouvrir dans un nouvel onglet ↗
+
+    </a>
+
+</aside>
+
 
 <script>
 
@@ -406,54 +780,390 @@ const ARTICLES = [
 
 
 /* ========================================
-   PARAMÈTRES DE LA MOSAÏQUE
-
-   Les coefficients font varier la largeur
-   des images, même si leurs ratios
-   d'origine sont identiques.
+   CONFIGURATION JAVASCRIPT
 ======================================== */
 
-const COLUMN_WEIGHTS = {
+const CONFIG = {
 
-    2: [1.20, 0.80],
+    expansion: 1.30,
 
-    3: [0.85, 1.25, 0.90],
+    rowHeights: [
+        220,
+        310,
+        180,
+        270,
+        240
+    ],
 
-    4: [1.20, 0.80, 1.15, 0.85],
+    animationDuration: 450,
 
-    5: [0.85, 1.25, 0.80, 1.15, 0.95]
+    iframeTimeout: 15000,
+
+    layoutDebounce: 350
 
 };
 
-// Ratios temporaires des content loaders.
-// Remplacés par les ratios réels au chargement.
+document.documentElement.style.setProperty(
 
-const PLACEHOLDER_RATIOS = [
+    '--expansion',
 
-    1.35,
-    0.85,
-    1.60,
-    1.10,
-    0.75,
-    1.45
+    CONFIG.expansion
 
-];
-
-const main = document.querySelector('main');
-
-const hoverSupported = window.matchMedia(
-    '(hover: hover) and (pointer: fine)'
 );
 
-let columns = [];
 
-let currentColumnCount = 0;
+/* ========================================
+   ÉLÉMENTS DOM
+======================================== */
 
-let activeColumn = null;
+const main =
+    document.querySelector('main');
+
+const panel =
+    document.getElementById('articlePanel');
+
+const overlay =
+    document.getElementById('overlay');
+
+const closeButton =
+    document.getElementById('closePanel');
+
+const frameHost =
+    document.getElementById('frameHost');
+
+const frameLoader =
+    document.getElementById('frameLoader');
+
+const externalLink =
+    document.getElementById('externalLink');
+
+const hoverSupported = matchMedia(
+
+    '(hover: hover) and (pointer: fine)'
+
+);
+
+const reducedMotion = matchMedia(
+
+    '(prefers-reduced-motion: reduce)'
+
+);
+
+
+/* ========================================
+   ÉTAT DE L'APPLICATION
+======================================== */
+
+let rows = [];
+
+let activeCard = null;
+
+let layoutTimer = null;
 
 let resizeFrame = null;
 
-let balanceTimer = null;
+let closeTimer = null;
+
+let frameTimeout = null;
+
+let currentFrame = null;
+
+let panelOpen = false;
+
+let previousFocus = null;
+
+let requestId = 0;
+
+
+/* ========================================
+   OUVERTURE DU PANNEAU LATÉRAL
+======================================== */
+
+function openArticle(url, title, trigger) {
+
+    clearTimeout(closeTimer);
+
+    clearTimeout(frameTimeout);
+
+    resetHover();
+
+    panelOpen = true;
+
+    previousFocus =
+        trigger || document.activeElement;
+
+    const currentRequest = ++requestId;
+
+
+    /* Réinitialisation du loader */
+
+    frameLoader.classList.remove('hidden');
+
+    externalLink.href = url;
+
+
+    /* Création d'une nouvelle iframe */
+
+    const iframe =
+        document.createElement('iframe');
+
+    iframe.className = 'article-frame';
+
+    iframe.title = title;
+
+    iframe.setAttribute(
+        'loading',
+        'eager'
+    );
+
+    iframe.setAttribute(
+        'referrerpolicy',
+        'strict-origin-when-cross-origin'
+    );
+
+
+    /* Chargement de l'article */
+
+    iframe.addEventListener('load', () => {
+
+        if (
+
+            currentRequest !== requestId ||
+
+            !panelOpen ||
+
+            iframe !== currentFrame
+
+        ) {
+
+            return;
+
+        }
+
+        clearTimeout(frameTimeout);
+
+        iframe.classList.add('ready');
+
+        frameLoader.classList.add('hidden');
+
+    });
+
+
+    /* En cas d'erreur détectable */
+
+    iframe.addEventListener('error', () => {
+
+        if (currentRequest !== requestId) {
+
+            return;
+
+        }
+
+        clearTimeout(frameTimeout);
+
+        frameLoader.classList.add('hidden');
+
+        iframe.classList.add('ready');
+
+    });
+
+
+    /* Affectation de l'URL */
+
+    currentFrame = iframe;
+
+    iframe.src = url;
+
+    frameHost.replaceChildren(iframe);
+
+
+    /* Ouverture du panneau */
+
+    panel.inert = false;
+
+    panel.setAttribute(
+        'aria-hidden',
+        'false'
+    );
+
+    panel.classList.add('open');
+
+    overlay.classList.add('open');
+
+    document.body.classList.add(
+        'panel-open'
+    );
+
+
+    /* Gestion du focus */
+
+    closeButton.focus({
+        preventScroll: true
+    });
+
+    main.inert = true;
+
+
+    /* Ne pas laisser un loader permanent */
+
+    frameTimeout = setTimeout(() => {
+
+        if (
+
+            currentRequest === requestId &&
+
+            panelOpen
+
+        ) {
+
+            frameLoader.classList.add(
+                'hidden'
+            );
+
+            iframe.classList.add('ready');
+
+        }
+
+    }, CONFIG.iframeTimeout);
+
+}
+
+
+/* ========================================
+   FERMETURE DU PANNEAU
+======================================== */
+
+function closeArticle() {
+
+    if (!panelOpen) return;
+
+    panelOpen = false;
+
+    requestId++;
+
+    clearTimeout(frameTimeout);
+
+    clearTimeout(closeTimer);
+
+
+    /* Restauration de la galerie */
+
+    main.inert = false;
+
+    if (
+
+        previousFocus &&
+
+        previousFocus.isConnected
+
+    ) {
+
+        previousFocus.focus({
+
+            preventScroll: true
+
+        });
+
+    } else {
+
+        closeButton.blur();
+
+    }
+
+    resetHover();
+
+
+    /* Animation de fermeture */
+
+    panel.classList.remove('open');
+
+    overlay.classList.remove('open');
+
+    panel.setAttribute(
+        'aria-hidden',
+        'true'
+    );
+
+    panel.inert = true;
+
+    document.body.classList.remove(
+        'panel-open'
+    );
+
+
+    /* Suppression de l'iframe seulement
+       après l'animation de fermeture */
+
+    closeTimer = setTimeout(() => {
+
+        if (!panelOpen) {
+
+            frameHost.replaceChildren();
+
+            currentFrame = null;
+
+            frameLoader.classList.remove(
+                'hidden'
+            );
+
+        }
+
+    },
+
+    reducedMotion.matches
+
+        ? 0
+
+        : CONFIG.animationDuration
+
+    );
+
+}
+
+
+/* ========================================
+   ÉVÉNEMENTS DU PANNEAU
+======================================== */
+
+closeButton.addEventListener(
+
+    'click',
+
+    closeArticle
+
+);
+
+overlay.addEventListener(
+
+    'click',
+
+    closeArticle
+
+);
+
+document.addEventListener(
+
+    'keydown',
+
+    event => {
+
+        if (
+
+            event.key === 'Escape' &&
+
+            panelOpen
+
+        ) {
+
+            event.preventDefault();
+
+            closeArticle();
+
+        }
+
+    }
+
+);
 
 
 /* ========================================
@@ -461,30 +1171,41 @@ let balanceTimer = null;
 ======================================== */
 
 const cards = ARTICLES.map(
+
     ([slug, path], index) => {
 
-        const tile = document.createElement('a');
+        const tile =
+            document.createElement('a');
 
-        const img = document.createElement('img');
+        const img =
+            document.createElement('img');
 
-        const title = slug.replace(/-/g, ' ');
+        const title =
+            slug.replace(/-/g, ' ');
 
-        const placeholderRatio =
-            PLACEHOLDER_RATIOS[
-                index % PLACEHOLDER_RATIOS.length
-            ];
+        const url =
+            `${BASE}/${slug}/`;
 
         tile.className = 'tile';
 
-        tile.href = `${BASE}/${slug}/`;
+        tile.href = url;
 
         tile.dataset.title = title;
 
-        tile.setAttribute('aria-label', title);
+        tile.setAttribute(
 
-        tile.style.setProperty(
-            '--ratio',
-            placeholderRatio
+            'aria-label',
+
+            `Lire ${title}`
+
+        );
+
+        tile.setAttribute(
+
+            'aria-haspopup',
+
+            'dialog'
+
         );
 
         img.alt = title;
@@ -492,11 +1213,15 @@ const cards = ARTICLES.map(
         img.decoding = 'async';
 
         img.loading = index < 5
+
             ? 'eager'
+
             : 'lazy';
 
         img.fetchPriority = index === 0
+
             ? 'high'
+
             : 'auto';
 
         const sources = [
@@ -512,17 +1237,26 @@ const cards = ARTICLES.map(
         const card = {
 
             tile,
+
             img,
+
+            title,
+
+            url,
+
             sources,
+
             index,
 
-            ratio: placeholderRatio,
+            ratio: 1.3,
 
-            attempt: 0,
+            weight: 1.3,
 
             loaded: false,
 
-            failed: false
+            attempt: 0,
+
+            row: null
 
         };
 
@@ -532,18 +1266,18 @@ const cards = ARTICLES.map(
         img.onload = async () => {
 
             if (
-                img.naturalWidth > 0 &&
-                img.naturalHeight > 0
+
+                img.naturalWidth &&
+
+                img.naturalHeight
+
             ) {
 
                 card.ratio =
-                    img.naturalWidth /
-                    img.naturalHeight;
 
-                tile.style.setProperty(
-                    '--ratio',
-                    card.ratio
-                );
+                    img.naturalWidth /
+
+                    img.naturalHeight;
 
             }
 
@@ -551,101 +1285,140 @@ const cards = ARTICLES.map(
 
                 await img.decode();
 
-            } catch {
-
-                // L'image peut rester affichable
-                // même si decode() est rejeté.
-
-            }
+            } catch {}
 
             card.loaded = true;
 
             tile.classList.add('ready');
 
-            scheduleBalance();
+            scheduleLayout();
 
         };
 
 
-        /* URL de secours */
+        /* Gestion des URL de secours */
 
         img.onerror = () => {
 
             card.attempt++;
 
             if (
+
                 card.attempt <
-                card.sources.length
+
+                sources.length
+
             ) {
 
                 img.src =
-                    card.sources[card.attempt];
 
-                return;
+                    sources[card.attempt];
+
+            } else {
+
+                tile.classList.add('failed');
+
+                console.warn(
+
+                    'Image inaccessible :',
+
+                    slug
+
+                );
 
             }
-
-            card.failed = true;
-
-            card.ratio = 1;
-
-            tile.classList.add('failed');
-
-            console.warn(
-                'Image inaccessible :',
-                slug,
-                card.sources
-            );
-
-            scheduleBalance();
 
         };
 
 
-        /* Activation du survol */
+        /* Survol individuel */
 
         tile.addEventListener(
+
             'pointerenter',
+
             event => {
 
                 if (
+
+                    panelOpen ||
+
                     !hoverSupported.matches ||
+
                     event.pointerType === 'touch' ||
+
                     !card.loaded
+
                 ) {
 
                     return;
 
                 }
 
-                expandColumn(
-                    tile.parentElement
-                );
+                expandCard(card);
 
             }
+
         );
 
-
-        /* Navigation clavier */
-
         tile.addEventListener(
-            'focus',
+
+            'pointerleave',
+
             () => {
 
-                if (card.loaded) {
+                if (activeCard === card) {
 
-                    expandColumn(
-                        tile.parentElement
-                    );
+                    resetHover();
 
                 }
 
             }
+
         );
 
+
+        /* Ouverture de l'article au clic */
+
         tile.addEventListener(
-            'blur',
-            resetExpansion
+
+            'click',
+
+            event => {
+
+                // Conserver les raccourcis
+                // natifs du navigateur.
+
+                if (
+
+                    event.ctrlKey ||
+
+                    event.metaKey ||
+
+                    event.shiftKey ||
+
+                    event.altKey
+
+                ) {
+
+                    return;
+
+                }
+
+                event.preventDefault();
+
+                openArticle(
+
+                    card.url,
+
+                    card.title,
+
+                    tile
+
+                );
+
+            }
+
         );
 
         tile.appendChild(img);
@@ -653,364 +1426,470 @@ const cards = ARTICLES.map(
         return card;
 
     }
+
 );
 
 
 /* ========================================
-   EXPANSION DES COLONNES
+   VARIATION DES DIMENSIONS
+
+   Recadrage théorique limité à 10 %
+   au repos, une fois les ratios connus.
 ======================================== */
 
-function expandColumn(column) {
+function getWeight(card) {
+
+    const variations = [
+
+        1.10,
+
+        0.90,
+
+        1.05,
+
+        0.95,
+
+        1.00
+
+    ];
+
+    return card.ratio *
+
+        variations[
+
+            card.index % variations.length
+
+        ];
+
+}
+
+
+/* ========================================
+   COMPOSITION DES RANGÉES
+======================================== */
+
+function buildRows() {
+
+    const width = main.clientWidth;
+
+    if (!width) return [];
+
+    const groups = [];
+
+    let group = [];
+
+    let sum = 0;
+
+    let rowIndex = 0;
+
+    const scale = Math.max(
+
+        0.65,
+
+        Math.min(1.3, width / 1400)
+
+    );
+
+    const maxPerRow = width < 600
+
+        ? 3
+
+        : width < 1000
+
+            ? 5
+
+            : 7;
+
+    cards.forEach((card, index) => {
+
+        card.weight = getWeight(card);
+
+        const targetHeight =
+
+            CONFIG.rowHeights[
+
+                rowIndex %
+
+                CONFIG.rowHeights.length
+
+            ] * scale;
+
+        group.push(card);
+
+        sum += card.weight;
+
+        const estimatedHeight =
+
+            width / sum;
+
+        const isLast =
+
+            index === cards.length - 1;
+
+        if (
+
+            (
+
+                estimatedHeight <= targetHeight &&
+
+                group.length >= 2
+
+            ) ||
+
+            group.length >= maxPerRow ||
+
+            isLast
+
+        ) {
+
+            groups.push(group);
+
+            group = [];
+
+            sum = 0;
+
+            rowIndex++;
+
+        }
+
+    });
+
+
+    /* Éviter une image seule
+       sur la dernière rangée */
 
     if (
-        !column ||
-        !column.classList.contains('column')
+
+        groups.length > 1 &&
+
+        groups.at(-1).length === 1
+
+    ) {
+
+        const last = groups.pop();
+
+        groups.at(-1).push(...last);
+
+    }
+
+    return groups;
+
+}
+
+
+/* ========================================
+   CALCUL DES HAUTEURS
+======================================== */
+
+function normalHeight(row) {
+
+    const total = row.cards.reduce(
+
+        (sum, card) =>
+
+            sum + card.weight,
+
+        0
+
+    );
+
+    return row.element.clientWidth / total;
+
+}
+
+
+/* ========================================
+   CONSTRUCTION DE LA MOSAÏQUE
+======================================== */
+
+function layout() {
+
+    if (activeCard || panelOpen) return;
+
+    const groups = buildRows();
+
+    if (!groups.length) return;
+
+    const fragment =
+
+        document.createDocumentFragment();
+
+    rows = groups.map(group => {
+
+        const element =
+
+            document.createElement('div');
+
+        element.className = 'gallery-row';
+
+        const total = group.reduce(
+
+            (sum, card) =>
+
+                sum + card.weight,
+
+            0
+
+        );
+
+        const height =
+
+            main.clientWidth / total;
+
+        const row = {
+
+            element,
+
+            cards: group,
+
+            height
+
+        };
+
+        element.style.setProperty(
+
+            '--height',
+
+            `${height}px`
+
+        );
+
+        group.forEach(card => {
+
+            card.row = row;
+
+            card.tile.classList.remove(
+
+                'expanded'
+
+            );
+
+            card.tile.style.setProperty(
+
+                '--weight',
+
+                card.weight
+
+            );
+
+            element.appendChild(
+
+                card.tile
+
+            );
+
+        });
+
+        fragment.appendChild(element);
+
+        return row;
+
+    });
+
+    main.replaceChildren(fragment);
+
+}
+
+
+/* ========================================
+   AGRANDISSEMENT INDIVIDUEL
+======================================== */
+
+function expandCard(card) {
+
+    if (
+
+        panelOpen ||
+
+        !card.row ||
+
+        !card.loaded ||
+
+        activeCard === card
+
     ) {
 
         return;
 
     }
 
-    if (activeColumn === column) {
+    resetHover();
 
-        return;
+    activeCard = card;
 
-    }
+    const row = card.row;
 
-    if (activeColumn) {
+    const expandedWeight =
 
-        activeColumn.classList.remove(
-            'expanded'
-        );
+        card.weight *
 
-    }
+        CONFIG.expansion;
 
-    activeColumn = column;
+    const totalWeight = row.cards.reduce(
 
-    activeColumn.classList.add(
+        (sum, item) =>
+
+            sum + (
+
+                item === card
+
+                    ? expandedWeight
+
+                    : item.weight
+
+            ),
+
+        0
+
+    );
+
+    const expandedWidth =
+
+        row.element.clientWidth *
+
+        expandedWeight /
+
+        totalWeight;
+
+    // Hauteur correspondant exactement
+    // au ratio original de l'image.
+
+    const expandedHeight =
+
+        expandedWidth /
+
+        card.ratio;
+
+    card.tile.classList.add(
+
         'expanded'
+
+    );
+
+    row.element.style.setProperty(
+
+        '--height',
+
+        `${expandedHeight}px`
+
     );
 
 }
 
-function resetExpansion() {
 
-    if (activeColumn) {
+/* ========================================
+   FIN DU SURVOL
+======================================== */
 
-        activeColumn.classList.remove(
-            'expanded'
+function resetHover() {
+
+    if (!activeCard) return;
+
+    const card = activeCard;
+
+    activeCard = null;
+
+    card.tile.classList.remove(
+
+        'expanded'
+
+    );
+
+    if (card.row) {
+
+        const height =
+
+            normalHeight(card.row);
+
+        card.row.element.style.setProperty(
+
+            '--height',
+
+            `${height}px`
+
         );
 
     }
 
-    activeColumn = null;
+}
+
+
+/* ========================================
+   MISE À JOUR ASYNCHRONE
+======================================== */
+
+function scheduleLayout() {
+
+    clearTimeout(layoutTimer);
+
+    layoutTimer = setTimeout(() => {
+
+        if (activeCard || panelOpen) {
+
+            scheduleLayout();
+
+            return;
+
+        }
+
+        layout();
+
+    }, CONFIG.layoutDebounce);
 
 }
 
 
 /* ========================================
    RESPONSIVE
-
-   Nombre de colonnes déterminé par
-   la largeur réelle du conteneur.
 ======================================== */
 
-function getColumnCount() {
+let previousWidth = main.clientWidth;
+
+const observer = new ResizeObserver(() => {
 
     const width = main.clientWidth;
 
-    if (width < 600) {
-
-        return 2;
-
-    }
-
-    if (width < 1000) {
-
-        return 3;
-
-    }
-
-    if (width < 1500) {
-
-        return 4;
-
-    }
-
-    return 5;
-
-}
-
-
-/* ========================================
-   CONSTRUCTION DES COLONNES
-======================================== */
-
-function createColumns(count) {
-
-    resetExpansion();
-
-    currentColumnCount = count;
-
-    const weights = COLUMN_WEIGHTS[count];
-
-    columns = Array.from(
-
-        { length: count },
-
-        (_, index) => {
-
-            const element =
-                document.createElement('div');
-
-            element.className = 'column';
-
-            element.style.setProperty(
-                '--weight',
-                weights[index]
-            );
-
-            element.addEventListener(
-                'pointerleave',
-                () => {
-
-                    if (
-                        activeColumn === element
-                    ) {
-
-                        resetExpansion();
-
-                    }
-
-                }
-            );
-
-            return {
-
-                element,
-
-                weight: weights[index],
-
-                height: 0
-
-            };
-
-        }
-
-    );
-
-    main.replaceChildren(
-
-        ...columns.map(
-            column => column.element
-        )
-
-    );
-
-}
-
-
-/* ========================================
-   ALGORITHME MASONRY
-
-   Estimation de la hauteur réelle :
-
-   hauteur = largeur / ratio
-
-   Chaque image est placée dans la
-   colonne ayant la hauteur cumulée
-   la plus faible.
-======================================== */
-
-function distributeCards() {
-
-    if (!columns.length) {
+    if (width === previousWidth) {
 
         return;
 
     }
 
-    if (activeColumn) {
+    previousWidth = width;
 
-        return;
+    cancelAnimationFrame(resizeFrame);
 
-    }
+    resizeFrame = requestAnimationFrame(() => {
 
-    const totalWeight = columns.reduce(
+        resetHover();
 
-        (sum, column) =>
-            sum + column.weight,
+        if (!panelOpen) {
 
-        0
-
-    );
-
-    const availableWidth = main.clientWidth;
-
-    const heights = columns.map(() => 0);
-
-    const groups = columns.map(() => []);
-
-    cards.forEach((card, index) => {
-
-        let targetIndex;
-
-        // La première image de chaque
-        // colonne est placée dans l'ordre.
-
-        if (index < columns.length) {
-
-            targetIndex = index;
+            layout();
 
         } else {
 
-            targetIndex = heights.indexOf(
-                Math.min(...heights)
-            );
+            scheduleLayout();
 
         }
-
-        const column = columns[targetIndex];
-
-        const columnWidth =
-
-            availableWidth *
-
-            column.weight /
-
-            totalWeight;
-
-        const imageHeight =
-
-            columnWidth /
-
-            card.ratio;
-
-        heights[targetIndex] += imageHeight;
-
-        groups[targetIndex].push(card);
 
     });
 
-    columns.forEach((column, index) => {
+});
 
-        const expected = groups[index].map(
-            card => card.tile
-        );
-
-        const existing = Array.from(
-            column.element.children
-        );
-
-        const identical =
-
-            existing.length === expected.length &&
-
-            existing.every(
-                (element, i) =>
-                    element === expected[i]
-            );
-
-        // Ne pas déplacer les images
-        // si leur position est inchangée.
-
-        if (!identical) {
-
-            expected.forEach(tile => {
-
-                column.element.appendChild(
-                    tile
-                );
-
-            });
-
-        }
-
-        column.height = heights[index];
-
-    });
-
-}
-
-
-/* ========================================
-   RÉÉQUILIBRAGE ASYNCHRONE
-
-   Évite de reconstruire la mosaïque
-   à chaque image décodée.
-======================================== */
-
-function scheduleBalance() {
-
-    clearTimeout(balanceTimer);
-
-    balanceTimer = setTimeout(() => {
-
-        // Aucun déplacement des images
-        // pendant une interaction.
-
-        if (activeColumn) {
-
-            scheduleBalance();
-
-            return;
-
-        }
-
-        distributeCards();
-
-    }, 350);
-
-}
-
-
-/* ========================================
-   REDIMENSIONNEMENT
-======================================== */
-
-function layout() {
-
-    const count = getColumnCount();
-
-    if (count !== currentColumnCount) {
-
-        createColumns(count);
-
-        distributeCards();
-
-    }
-
-}
-
-const resizeObserver = new ResizeObserver(
-
-    () => {
-
-        cancelAnimationFrame(resizeFrame);
-
-        resizeFrame = requestAnimationFrame(
-            layout
-        );
-
-    }
-
-);
-
-resizeObserver.observe(main);
+observer.observe(main);
 
 
 /* ========================================
    INITIALISATION
 ======================================== */
 
-// 1. Affichage immédiat des 37 loaders.
+// Affichage immédiat des 37 loaders.
 
-createColumns(getColumnCount());
-
-distributeCards();
+layout();
 
 
-// 2. Chargement indépendant des images.
+// Chargement asynchrone des images.
 
 cards.forEach(card => {
 
@@ -1019,17 +1898,14 @@ cards.forEach(card => {
 });
 
 
-// 3. Retour à l'état initial lorsque
-//    le pointeur quitte la galerie.
+// Réinitialisation en quittant la galerie.
 
 main.addEventListener(
-    'pointerleave',
-    resetExpansion
-);
 
-window.addEventListener(
-    'blur',
-    resetExpansion
+    'pointerleave',
+
+    resetHover
+
 );
 
 </script>
